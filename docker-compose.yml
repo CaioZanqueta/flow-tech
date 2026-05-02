@@ -1,0 +1,51 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: flowtech-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-flowtech}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-flowtech}
+      POSTGRES_DB: ${POSTGRES_DB:-flowtech}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - flowtech_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-flowtech} -d ${POSTGRES_DB:-flowtech}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      flowtech-network:
+        aliases:
+          - db
+          - flowtech-db
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: flowtech-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: ${PORT:-5000}
+      DATABASE_URL: postgres://${POSTGRES_USER:-flowtech}:${POSTGRES_PASSWORD:-flowtech}@flowtech-db:5432/${POSTGRES_DB:-flowtech}
+    ports:
+      - "${PORT:-5000}:5000"
+    networks:
+      flowtech-network:
+        aliases:
+          - app
+          - flowtech-app
+
+volumes:
+  flowtech_pgdata:
+
+networks:
+  flowtech-network:
+    driver: bridge
